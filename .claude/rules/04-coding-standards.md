@@ -12,7 +12,7 @@
 ## Components
 8. Logic is separated from presentation.
 9. Presentational components only receive props and render.
-10. Logic lives in custom hooks, services or server actions.
+10. Logic lives in custom hooks and services.
 11. Each file exports one component.
 12. A component takes at most 7 props.
 13. No prop drilling beyond 2 levels.
@@ -172,6 +172,7 @@ function parseJson(data: string): unknown {
 ```
 
 ## ESLint enforcement
+Configured in `eslint.config.mjs`. Key rules (also enforced: no direct `process.env` outside `src/lib/env.ts`, no default exports except Next.js files, no `../../` imports, no deep imports into other features, lower layers cannot import features):
 ```js
 rules: {
   'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
@@ -184,6 +185,6 @@ rules: {
   'import/no-cycle': 'error',
   '@typescript-eslint/no-explicit-any': 'error',
   '@typescript-eslint/no-non-null-assertion': 'error',
-  '@typescript-eslint/explicit-module-boundary-types': 'error',
+  '@typescript-eslint/explicit-module-boundary-types': 'error', // .ts only; React components are exempt
 }
 ```

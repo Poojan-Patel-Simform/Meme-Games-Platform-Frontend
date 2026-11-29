@@ -11,9 +11,9 @@
 ## CI/CD
 7. CI runs, in order: install → typecheck → lint → test → build → e2e.
 8. Every PR gets a preview deployment.
-9. Run DB migrations before deploying the new app version.
-10. Self-hosted deploys use `output: 'standalone'` with a multi-stage Docker build.
-11. Every deployment has a rollback plan.
+9. No migrations here. Deploy only changes compatible with the currently deployed backend.
+10. The app deploys to Vercel (Git integration). No Docker. Set `API_BASE_URL` and `NEXT_PUBLIC_APP_URL` per environment in Vercel.
+11. Rollback plan: instantly promote the previous deployment in Vercel (Instant Rollback). Backend-compatible changes only.
 12. Secrets live in the CI/CD secret store, never in workflow files.
 
 ## Documentation
@@ -52,50 +52,7 @@
 ```
 
 ### GitHub Actions
-```yaml
-# .github/workflows/ci.yml
-name: CI
-on: [pull_request]
-jobs:
-  ci:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test -- --coverage
-      - run: pnpm build
-      - run: pnpm exec playwright install --with-deps && pnpm e2e
-```
-
-### Dockerfile (standalone)
-```dockerfile
-FROM node:20-alpine AS deps
-WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
-
-FROM node:20-alpine AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-RUN corepack enable && pnpm build
-
-FROM node:20-alpine AS runner
-WORKDIR /app
-ENV NODE_ENV=production
-RUN addgroup -S app && adduser -S app -G app
-COPY --from=builder /app/public ./public
-COPY --from=builder --chown=app:app /app/.next/standalone ./
-COPY --from=builder --chown=app:app /app/.next/static ./.next/static
-USER app
-EXPOSE 3000
-CMD ["node", "server.js"]
-```
+CI lives in `.github/workflows/ci.yml` and runs: `npm ci` → `typecheck` → `lint` → `format:check` → `test:coverage` → `build` → `e2e`, plus a separate `npm audit` job. Dependabot (`.github/dependabot.yml`) opens weekly update PRs.
 
 ### JSDoc
 ```ts

@@ -1,160 +1,81 @@
 # Environment, Auth & Security Rules
 
 ## Environment
-1. Validate all env variables in `src/lib/env.ts` with Zod.
-2. The build fails if a required variable is missing or invalid.
-3. Read env only through `env.ts`. Never use `process.env` directly elsewhere.
+1. Validate all env variables in `src/lib/env.ts` with Zod (`@t3-oss/env-nextjs`).
+2. The build fails if a required variable is missing or invalid. Set `SKIP_ENV_VALIDATION=1` only for tooling that needs no real values.
+3. Read env only through `env.ts`. Never use `process.env` directly elsewhere (ESLint enforces this; `*.config.*` files are exempt).
 4. Use the `NEXT_PUBLIC_` prefix only for values safe to show publicly.
-5. Keep separate env files per environment: local, dev, staging, production.
+5. Commit `.env.example`; keep real values in `.env.local` or the Vercel project settings.
 
 ## Authentication & Authorization
-6. Store sessions in `httpOnly`, `Secure`, `SameSite=Lax` cookies. Never in `localStorage`.
-7. Middleware handles redirects only. It is not a security boundary.
-8. Check authorization in the data access layer, actions and handlers.
-9. Use one centralized `getSession()` / `requireUser()` / `requireRole()`.
-10. Never trust user IDs, roles or prices sent from the client.
+6. The backend owns sessions. It issues an `httpOnly`, `Secure`, `SameSite=Lax` cookie; the frontend never reads, stores or forwards tokens. Never use `localStorage` for auth.
+7. `proxy.ts` handles request IDs and redirects only. It is not a security boundary.
+8. The backend enforces authorization. UI gating (hiding buttons, redirecting) is convenience only.
+9. Never trust user IDs, roles or prices held on the client; the backend re-checks them.
+10. Handle `401` from the API centrally (one place, e.g. the query client) by redirecting to sign-in.
 
 ## Security
-11. Set security headers and a nonce-based CSP.
+11. Security headers and a static CSP are set in `next.config.ts` (see `docs/adr/0001`). Do not add a nonce-based CSP without revisiting that ADR.
 12. No `dangerouslySetInnerHTML` without sanitizing (DOMPurify).
-13. Use ORM or parameterized queries only. Never concatenate SQL.
-14. Protect mutating Route Handlers against CSRF (check `Origin`).
-15. Run `pnpm audit` and Dependabot/Renovate in CI.
-16. Validate file uploads by MIME type, extension and size.
+13. No SQL in this repo. Treat all backend data as untrusted when rendering.
+14. Protect mutating Route Handlers against CSRF with `assertSameOrigin()`.
+15. Run `npm audit` and Dependabot in CI.
+16. Validate file uploads by MIME type, extension and size before sending them to the backend.
 
 ## Examples
 
 ### env.ts
 ```ts
 // src/lib/env.ts
-import { createEnv } from '@t3-oss/env-nextjs';
-import { z } from 'zod';
-
 export const env = createEnv({
   server: {
-    NODE_ENV: z.enum(['development', 'test', 'production']),
-    DATABASE_URL: z.string().url(),
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     API_BASE_URL: z.string().url(),
-    API_TOKEN: z.string().min(1),
-    AUTH_SECRET: z.string().min(32),
   },
-  client: {
-    NEXT_PUBLIC_APP_URL: z.string().url(),
-  },
-  runtimeEnv: {
-    NODE_ENV: process.env.NODE_ENV,
-    DATABASE_URL: process.env.DATABASE_URL,
-    API_BASE_URL: process.env.API_BASE_URL,
-    API_TOKEN: process.env.API_TOKEN,
-    AUTH_SECRET: process.env.AUTH_SECRET,
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-  },
+  client: { NEXT_PUBLIC_APP_URL: z.string().url() },
+  runtimeEnv: { NODE_ENV: process.env.NODE_ENV, API_BASE_URL: process.env.API_BASE_URL, NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL },
 });
 ```
 
 ```ts
 // ❌ Bad
-const key = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;
+const url = process.env.API_BASE_URL;
 // ✅ Good
 import { env } from '@/lib/env';
-const key = env.STRIPE_SECRET_KEY;
+const url = env.API_BASE_URL;
 ```
 
-### Centralized auth helpers
+### Proxy — request ID and redirects only
 ```ts
-// src/server/auth.ts
-import 'server-only';
-import { cache } from 'react';
-import { redirect } from 'next/navigation';
-
-export const getSession = cache(async (): Promise<Session | null> => {
-  /* read + verify session cookie */
-});
-
-export async function requireUser(): Promise<SessionUser> {
-  const session = await getSession();
-  if (!session) throw new UnauthorizedError();
-  return session.user;
-}
-
-export async function requireRole(role: Role): Promise<SessionUser> {
-  const user = await requireUser();
-  if (!user.roles.includes(role)) throw new ForbiddenError();
-  return user;
+// src/proxy.ts
+export function proxy(request: NextRequest): NextResponse {
+  const requestId = request.headers.get(REQUEST_ID_HEADER) ?? crypto.randomUUID();
+  const headers = new Headers(request.headers);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set(REQUEST_ID_HEADER, requestId);
+  return response;
 }
 ```
 
-### Authorize in the action, not only middleware
+### CSRF guard in a Route Handler
 ```ts
-// ❌ Bad — trusts client-sent userId; relies on middleware
-'use server';
-export async function deleteOrder(orderId: string, userId: string) {
-  await db.order.delete({ where: { id: orderId } });
-}
-
-// ✅ Good
-'use server';
-export async function deleteOrder(orderId: string): Promise<ActionResult<null>> {
+export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const user = await requireUser();
-    const order = await ordersRepository.findById(orderId);
-    if (!order || order.ownerId !== user.id) throw new ForbiddenError();
-    await ordersRepository.delete(orderId);
-    return ok(null);
+    assertSameOrigin(request);
+    // ...validate body with Zod, then act
   } catch (error) {
-    return toActionError(error);
+    return errorResponse(error, request);
   }
 }
 ```
 
-### Middleware — redirects only
-```ts
-// src/middleware.ts
-import { NextResponse, type NextRequest } from 'next/server';
-
-const PROTECTED_PREFIXES = ['/dashboard', '/settings'];
-
-export function middleware(request: NextRequest) {
-  const hasSession = request.cookies.has('session');
-  const isProtected = PROTECTED_PREFIXES.some((p) => request.nextUrl.pathname.startsWith(p));
-  if (isProtected && !hasSession) {
-    return NextResponse.redirect(new URL('/login', request.url));
-  }
-  return NextResponse.next();
-}
-
-export const config = { matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'] };
-```
-
-### Security headers
-```ts
-// next.config.ts
-const securityHeaders = [
-  { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
-];
-
-const nextConfig: NextConfig = {
-  poweredByHeader: false,
-  async headers() {
-    return [{ source: '/(.*)', headers: securityHeaders }];
-  },
-};
-export default nextConfig;
-```
-
-### XSS & SQL
+### XSS
 ```tsx
 // ❌ Bad
 <div dangerouslySetInnerHTML={{ __html: comment.body }} />
-await db.$queryRawUnsafe(`SELECT * FROM users WHERE email = '${email}'`);
-
 // ✅ Good
 <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(comment.body) }} />
-await db.user.findUnique({ where: { email } });
 ```
 
 ### Upload validation

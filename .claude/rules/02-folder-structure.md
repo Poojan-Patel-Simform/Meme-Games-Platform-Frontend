@@ -2,11 +2,11 @@
 
 1. `src/app/` contains routing files only (`page`, `layout`, `loading`, `error`, `not-found`, `route`).
 2. Business logic lives in `src/features/<feature>/`.
-3. A feature has: `components/`, `actions/`, `services/`, `schemas/`, `hooks/`, `types.ts`, `index.ts`.
+3. A feature has: `components/`, `services/`, `schemas/`, `hooks/`, `query-keys.ts`, `types.ts`, `index.ts`.
 4. Move code to `components/shared`, `lib/` or `hooks/` only when 2+ features use it.
 5. Import other features only through their `index.ts`.
 6. Lower layers never import higher layers: `components/ui` → `components/shared` → `features` → `app`.
-7. Server-only code lives in `src/server/` and starts with `import 'server-only'`.
+7. Server-only code (logger, route-handler helpers) starts with `import 'server-only'`. There is no database layer; data comes from the backend API.
 8. Use route groups `(name)` to share layouts without changing URLs.
 9. Nesting inside a feature goes at most 4 levels deep.
 
@@ -30,7 +30,6 @@ src/
 │   └── not-found.tsx
 ├── features/orders/
 │   ├── components/order-table.tsx
-│   ├── actions/create-order.action.ts
 │   ├── services/orders.service.ts
 │   ├── schemas/order.schema.ts
 │   ├── hooks/use-order-filters.ts
@@ -38,9 +37,8 @@ src/
 │   └── index.ts
 ├── components/{ui,shared,providers}/
 ├── lib/{api-client,env,logger,errors,utils}.ts
-├── server/{db,auth,repositories}/
 ├── hooks/  types/  constants/  config/
-├── middleware.ts
+├── proxy.ts
 └── instrumentation.ts
 ```
 
