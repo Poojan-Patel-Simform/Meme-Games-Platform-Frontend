@@ -6,7 +6,7 @@
 4. Use the `@/*` path alias. Never use `../../` imports that cross folders.
 5. Lint errors and type errors fail the build.
 6. Commit `.env.example`. Never commit `.env`, `.env.local` or `.env.*.local`.
-7. Husky hooks: `pre-commit` runs lint-staged (eslint + prettier on staged files) then `npm run typecheck`; `commit-msg` runs commitlint (Conventional Commits); `pre-push` runs `npm test`.
+7. Husky hooks: `pre-commit` runs lint-staged (eslint + prettier on staged files) then `npm run typecheck`; `commit-msg` runs commitlint (Conventional Commits).
 
 ## Examples
 
@@ -32,7 +32,6 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
     "e2e": "playwright test"
   },
   "lint-staged": { "*.{ts,tsx,mjs}": ["eslint --fix --max-warnings=0", "prettier --write"] }

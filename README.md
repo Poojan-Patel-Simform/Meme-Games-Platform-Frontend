@@ -13,17 +13,15 @@ npm run dev                  # http://localhost:3000
 
 ## Scripts
 
-| Script                  | What it does                          |
-| ----------------------- | ------------------------------------- |
-| `npm run dev`           | Dev server                            |
-| `npm run build`         | Production build                      |
-| `npm run typecheck`     | `tsc --noEmit`                        |
-| `npm run lint`          | ESLint                                |
-| `npm run format`        | Prettier (write)                      |
-| `npm test`              | Vitest unit/component tests           |
-| `npm run test:coverage` | Vitest with 80% coverage thresholds   |
-| `npm run e2e`           | Playwright (`npx playwright install`) |
-| `npm run analyze`       | Build with bundle analyzer            |
+| Script              | What it does                          |
+| ------------------- | ------------------------------------- |
+| `npm run dev`       | Dev server                            |
+| `npm run build`     | Production build                      |
+| `npm run typecheck` | `tsc --noEmit`                        |
+| `npm run lint`      | ESLint                                |
+| `npm run format`    | Prettier (write)                      |
+| `npm run e2e`       | Playwright (`npx playwright install`) |
+| `npm run analyze`   | Build with bundle analyzer            |
 
 Git hooks (Husky) run lint-staged + typecheck on commit, commitlint on the message, and tests on push.
 

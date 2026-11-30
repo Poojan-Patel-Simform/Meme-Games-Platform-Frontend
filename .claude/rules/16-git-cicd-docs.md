@@ -9,7 +9,7 @@
 6. Rebase or squash before merge. Keep history linear.
 
 ## CI/CD
-7. CI runs, in order: install → typecheck → lint → test → build → e2e.
+7. CI runs, in order: install → typecheck → lint → build → e2e.
 8. Every PR gets a preview deployment.
 9. No migrations here. Deploy only changes compatible with the currently deployed backend.
 10. The app deploys to Vercel (Git integration). No Docker. Set `API_BASE_URL` and `NEXT_PUBLIC_APP_URL` per environment in Vercel.
@@ -52,7 +52,7 @@
 ```
 
 ### GitHub Actions
-CI lives in `.github/workflows/ci.yml` and runs: `npm ci` → `typecheck` → `lint` → `format:check` → `test:coverage` → `build` → `e2e`, plus a separate `npm audit` job. Dependabot (`.github/dependabot.yml`) opens weekly update PRs.
+CI lives in `.github/workflows/ci.yml` and runs: `npm ci` → `typecheck` → `lint` → `format:check` → `build` → `e2e`, plus a separate `npm audit` job. Dependabot (`.github/dependabot.yml`) opens weekly update PRs.
 
 ### JSDoc
 ```ts

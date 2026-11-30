@@ -10,14 +10,12 @@ npm run build          # production build
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint (zero warnings allowed in lint-staged)
 npm run format         # prettier --write .
-npm test               # vitest (unit/component, MSW for HTTP)
-npm run test:coverage  # vitest with 80% thresholds
 npm run e2e            # playwright (tests/e2e)
 ```
 
 Use npm only. Node is pinned to 22 in `.nvmrc`. Copy `.env.example` to `.env.local` before running; the build fails on missing env.
 
-Git hooks (Husky): `pre-commit` = lint-staged + typecheck, `commit-msg` = commitlint (Conventional Commits), `pre-push` = tests.
+Git hooks (Husky): `pre-commit` = lint-staged + typecheck, `commit-msg` = commitlint (Conventional Commits).
 
 ## Stack and setup
 

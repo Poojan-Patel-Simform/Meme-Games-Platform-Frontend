@@ -100,7 +100,7 @@ const eslintConfig = defineConfig([
   },
   {
     // Test files and tooling configs are exempt from size limits.
-    files: ['**/*.test.{ts,tsx}', 'tests/**', '*.config.{ts,mjs,js}'],
+    files: ['tests/**', '*.config.{ts,mjs,js}'],
     rules: {
       'max-lines-per-function': 'off',
       'max-lines': 'off',
