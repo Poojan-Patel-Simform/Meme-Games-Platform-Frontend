@@ -3,7 +3,6 @@ paths:
   - "src/**/*.tsx"
   - "src/**/hooks/**"
   - "src/**/*.schema.ts"
-  - "src/**/*.action.ts"
 ---
 
 # Forms & State Management Rules
@@ -11,8 +10,8 @@ paths:
 ## Forms
 1. Client and server use the same Zod schema (`*.schema.ts`).
 2. Use React Hook Form + `zodResolver` on the client.
-3. Always validate again on the server inside the action.
-4. Show server field errors on the matching field.
+3. The backend is the source of truth. Map its validation errors (`ValidationError.fieldErrors`) back onto fields.
+4. Show backend field errors on the matching field.
 5. Disable the submit button and show progress while pending.
 6. Link every error to its input with `aria-invalid` and `aria-describedby`.
 7. Form logic lives in a hook (`use-*-form.ts`). The form component only renders.
@@ -39,19 +38,12 @@ export const registerSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 ```
 
-### Server action re-validates
+### Mutation hook (no Server Actions)
 ```ts
-// src/features/auth/actions/register.action.ts
-'use server';
-export async function register(input: RegisterInput): Promise<ActionResult<{ userId: string }>> {
-  const parsed = registerSchema.safeParse(input);
-  if (!parsed.success) return fail('VALIDATION_ERROR', 'Invalid input', parsed.error.flatten().fieldErrors);
-  try {
-    const user = await usersService.register(parsed.data);
-    return ok({ userId: user.id });
-  } catch (error) {
-    return toActionError(error);
-  }
+// src/features/auth/hooks/use-register.ts
+'use client';
+export function useRegister() {
+  return useMutation({ mutationFn: (input: RegisterInput) => registerUser(input) });
 }
 ```
 
@@ -59,22 +51,19 @@ export async function register(input: RegisterInput): Promise<ActionResult<{ use
 ```ts
 // src/features/auth/hooks/use-register-form.ts
 'use client';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'next/navigation';
-
 export function useRegisterForm() {
   const router = useRouter();
+  const register = useRegister();
   const form = useForm<RegisterInput>({ resolver: zodResolver(registerSchema), defaultValues: { name: '', email: '', password: '' } });
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    const result = await register(values);
-    if (result.success) return router.push('/dashboard');
-    applyServerErrors(form, result.error.fieldErrors);
-    form.setError('root', { message: result.error.message });
-  });
+  const onSubmit = form.handleSubmit((values) =>
+    register.mutateAsync(values).then(
+      () => router.push('/dashboard'),
+      (error: unknown) => applyBackendErrors(form, error),
+    ),
+  );
 
-  return { form, onSubmit, isSubmitting: form.formState.isSubmitting };
+  return { form, onSubmit, isSubmitting: register.isPending };
 }
 ```
 

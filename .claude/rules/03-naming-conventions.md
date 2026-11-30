@@ -3,7 +3,7 @@
 1. Files and folders are kebab-case.
 2. Components are PascalCase.
 3. Hook files are `use-*.ts`. Hook functions are `useX`.
-4. Use the suffixes `*.action.ts`, `*.service.ts`, `*.schema.ts` and `*.test.ts(x)`.
+4. Use the suffixes `*.service.ts`, `*.schema.ts` and `*.test.ts(x)`.
 5. Constants are UPPER_SNAKE_CASE.
 6. Types and interfaces are PascalCase with no `I`/`T` prefix.
 7. Booleans start with `is`, `has`, `can` or `should`.
@@ -19,7 +19,7 @@
 |---|---|---|
 | Component file | `order-table.tsx` | `OrderTable.tsx`, `orderTable.tsx` |
 | Hook | `use-debounce.ts` → `useDebounce` | `debounceHook.ts` |
-| Action | `create-order.action.ts` → `createOrder` | `orderActions.ts` → `doOrder` |
+| Service | `orders.service.ts` → `createOrder` | `orderApi.ts` → `doOrder` |
 | Schema | `order.schema.ts` → `orderSchema` | `validation.ts` |
 | Constant | `MAX_PAGE_SIZE` | `maxPageSize` |
 | Type | `OrderStatus` | `IOrderStatus`, `TOrder` |

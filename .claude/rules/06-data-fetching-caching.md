@@ -2,76 +2,58 @@
 paths:
   - "src/app/**"
   - "src/features/**"
-  - "src/server/**"
+  - "src/hooks/**"
 ---
 
 # Data Fetching & Caching Rules
 
-1. Fetch data on the server (Server Components, server functions). Never in `useEffect`.
-2. Every fetch has an explicit caching decision (`revalidate`, `tags`, `no-store` or `'use cache'`).
-3. Revalidate by tag or path after every mutation.
-4. Use TanStack Query only for polling, infinite scroll or optimistic client-side updates.
-5. Pre-render known dynamic paths with `generateStaticParams`.
-6. Keep cache tags in one constants file.
+All backend data is fetched in the browser with TanStack Query (see `docs/adr/0002`).
+
+1. Backend data is read with `useQuery` / `useInfiniteQuery` and written with `useMutation`. Never fetch in `useEffect`.
+2. Every query has a key from a feature-level query-key factory. Never inline key arrays in components.
+3. Every query hook sets an explicit `staleTime` or inherits the documented default (60s).
+4. Invalidate by key after every mutation (`queryClient.invalidateQueries`).
+5. Query and mutation logic lives in `use-*.ts` hooks, never inline in components.
+6. Server Components render static shells and layout. They do not call the backend. If a page needs SEO data, prefetch with `HydrationBoundary` and record why in the PR.
+7. Never copy query data into a global store or `useState`.
+8. Keep `staleTime`, retry and polling intervals as named constants.
 
 ## Examples
+
+### Query keys + hook
+```ts
+// src/features/memes/query-keys.ts
+export const memeKeys = {
+  all: ['memes'] as const,
+  list: (filters: MemeFilters) => [...memeKeys.all, 'list', filters] as const,
+  detail: (id: string) => [...memeKeys.all, 'detail', id] as const,
+};
+
+// src/features/memes/hooks/use-meme.ts
+'use client';
+export function useMeme(id: string) {
+  return useQuery({ queryKey: memeKeys.detail(id), queryFn: () => getMemeById(id) });
+}
+```
+
+### Invalidate after mutation
+```ts
+// src/features/memes/hooks/use-create-meme.ts
+'use client';
+export function useCreateMeme() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createMeme,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: memeKeys.all }),
+  });
+}
+```
 
 ### No useEffect fetching
 ```tsx
 // ❌ Bad
-'use client';
-export function Orders() {
-  const [orders, setOrders] = useState([]);
-  useEffect(() => { fetch('/api/orders').then((r) => r.json()).then(setOrders); }, []);
-  return <OrderTable orders={orders} />;
-}
+useEffect(() => { fetch('/api/backend/memes').then((r) => r.json()).then(setMemes); }, []);
 
 // ✅ Good
-export default async function OrdersPage() {
-  const orders = await listOrders();
-  return <OrderTable orders={orders} />;
-}
-```
-
-### Explicit caching + tags
-```ts
-// src/constants/cache-tags.ts
-export const CACHE_TAGS = {
-  products: 'products',
-  product: (id: string) => `product:${id}`,
-} as const;
-
-// features/products/services/products.service.ts
-import 'server-only';
-export async function listProducts(): Promise<Product[]> {
-  return apiClient.get('/products', {
-    schema: productListSchema,
-    next: { revalidate: 300, tags: [CACHE_TAGS.products] },
-  });
-}
-
-export async function getCurrentUserCart(): Promise<Cart> {
-  return apiClient.get('/cart', { schema: cartSchema, cache: 'no-store' }); // per-user data
-}
-```
-
-### Revalidate after mutation
-```ts
-'use server';
-import { revalidateTag } from 'next/cache';
-
-export async function updateProduct(input: unknown): Promise<ActionResult<Product>> {
-  // ...validate, authorize, save
-  revalidateTag(CACHE_TAGS.products);
-  revalidateTag(CACHE_TAGS.product(product.id));
-  return ok(product);
-}
-```
-
-### Static params
-```ts
-export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  const posts = await listPublishedPosts();
-  return posts.map((post) => ({ slug: post.slug }));
-}
+const { data: memes, isPending, error } = useMemes(filters);
 ```

@@ -1,20 +1,19 @@
 ---
 paths:
   - "src/app/api/**"
-  - "src/**/*.action.ts"
 ---
 
-# API Conventions Rules (Route Handlers & Server Actions)
+# API Conventions Rules (Route Handlers)
 
-1. Use Server Actions for in-app mutations (forms, buttons).
-2. Use Route Handlers only for webhooks, public APIs, mobile clients and file streams.
+1. Business data and mutations go to the backend through `apiClient` (see rule 08). There are no Server Actions.
+2. Route Handlers exist only for app-level endpoints (`health`, `vitals`, `client-errors`) and webhooks.
 3. Version API routes: `/api/v1/...`.
 4. Paths use plural nouns in kebab-case. No verbs in paths.
 5. Use correct HTTP verbs and status codes (200, 201, 204, 400, 401, 403, 404, 409, 422, 429, 500).
-6. Every response uses one envelope: `{ success, data, error, meta }`.
+6. Errors always use `errorResponse()`: `{ error: { code, message, requestId } }`. Success bodies are plain JSON, or `204` with no body.
 7. Validate the body, params and searchParams with Zod before use.
-8. Check authentication and authorization inside every action and handler.
-9. Server Actions return `ActionResult<T>`. They never throw to the client.
+8. Mutating handlers call `assertSameOrigin()`; the backend owns authentication and authorization.
+9. Handlers catch once and return `errorResponse(error, request)`; they never leak internals.
 10. List endpoints support `page`, `limit` (max 100), `sort` and filters.
 11. Verify webhook signatures before processing.
 12. Use idempotency keys for payments and webhooks.
@@ -107,31 +106,6 @@ export function apiError(error: unknown) {
   }
   logger.error({ error }, 'Unhandled API error');
   return NextResponse.json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } }, { status: 500 });
-}
-```
-
-## Server Action example
-```ts
-// src/features/orders/actions/create-order.action.ts
-'use server';
-import { revalidateTag } from 'next/cache';
-import { createOrderSchema } from '../schemas/order.schema';
-import { ordersService } from '../services/orders.service';
-import { requireUser } from '@/server/auth';
-import { ok, fail, toActionError, type ActionResult } from '@/lib/action-result';
-
-export async function createOrder(input: unknown): Promise<ActionResult<{ id: string }>> {
-  const parsed = createOrderSchema.safeParse(input);
-  if (!parsed.success) return fail('VALIDATION_ERROR', 'Invalid input', parsed.error.flatten().fieldErrors);
-
-  try {
-    const user = await requireUser();
-    const order = await ordersService.create(user.id, parsed.data);
-    revalidateTag(CACHE_TAGS.orders);
-    return ok({ id: order.id });
-  } catch (error) {
-    return toActionError(error);
-  }
 }
 ```
 
