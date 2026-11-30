@@ -37,8 +37,8 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'You do not have access') {
-    super(message, { code: 'FORBIDDEN', status: 403 });
+  constructor(message = 'You do not have access', details: BackendErrorDetails = {}) {
+    super(message, { ...details, code: 'FORBIDDEN', status: 403 });
   }
 }
 
@@ -62,7 +62,7 @@ export class ExternalServiceError extends AppError {
 
 const STATUS_TO_ERROR: Record<number, (details: BackendErrorDetails) => AppError> = {
   401: (details) => new UnauthorizedError(undefined, details),
-  403: () => new ForbiddenError(),
+  403: (details) => new ForbiddenError(undefined, details),
   404: () => new NotFoundError(),
   422: (details) => new ValidationError(undefined, undefined, details),
   429: (details) => new RateLimitedError(undefined, details),

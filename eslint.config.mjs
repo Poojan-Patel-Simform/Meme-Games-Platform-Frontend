@@ -105,6 +105,7 @@ const eslintConfig = defineConfig([
       'max-lines-per-function': 'off',
       'max-lines': 'off',
       'no-restricted-syntax': 'off',
+      'no-param-reassign': 'off',
       '@typescript-eslint/explicit-module-boundary-types': 'off',
     },
   },

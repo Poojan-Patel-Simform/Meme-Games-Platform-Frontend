@@ -15,3 +15,9 @@ export const PUBLIC_PAGES: readonly string[] = [
 
 /** Framework internals and proxied APIs that the route guard never redirects. */
 export const PASS_THROUGH_PREFIXES: readonly string[] = ['/_next/', '/api/v1/', '/api/backend/'];
+
+export const HOME_PATH = '/';
+export const ADMIN_PATH = '/admin';
+export const CONTINUE_PATH = '/auth/continue';
+/** Query parameter carrying the page to return to after signing in. */
+export const NEXT_PARAM = 'next';
