@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { NORMAL_USER, useFakeBackend } from './support/fake-backend';
 
-test('home page renders for a visitor holding a session cookie', async ({ page, context }) => {
-  await context.addCookies([
-    { name: 'better-auth.session_token', value: 'e2e', url: 'http://localhost:3000' },
-  ]);
+test('home page renders for a signed-in user', async ({ page, context }) => {
+  await useFakeBackend(page, context, { session: NORMAL_USER });
   await page.goto('/');
-  await expect(page.getByText('Meme & Game Platform')).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Meme & Game Platform')).toBeVisible();
 });
 
 test('health endpoint reports ok', async ({ request }) => {
