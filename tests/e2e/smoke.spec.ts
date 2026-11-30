@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('home page renders', async ({ page }) => {
+test('home page renders for a visitor holding a session cookie', async ({ page, context }) => {
+  await context.addCookies([
+    { name: 'better-auth.session_token', value: 'e2e', url: 'http://localhost:3000' },
+  ]);
   await page.goto('/');
   await expect(page.getByText('Meme & Game Platform')).toBeVisible();
 });
