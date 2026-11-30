@@ -2,6 +2,7 @@
 export const API_PROXY_PATH = '/api/backend';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
+export const RETRY_AFTER_HEADER = 'x-retry-after';
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
 export const MAX_RETRIES = 3;

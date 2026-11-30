@@ -1,4 +1,3 @@
-import type { z } from 'zod';
 import {
   API_PROXY_PATH,
   DEFAULT_TIMEOUT_MS,
@@ -6,20 +5,14 @@ import {
   MAX_RETRIES,
   RETRY_BASE_DELAY_MS,
 } from '@/constants/api';
-import { AppError, ExternalServiceError, errorFromResponse } from '@/lib/errors';
-
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-
-type RequestOptions<T> = Omit<RequestInit, 'body' | 'method'> & {
-  schema: z.ZodType<T>;
-  body?: unknown;
-  timeoutMs?: number;
-};
+import type { HttpMethod, ReadOptions, RequestOptions } from '@/types/api-client';
+import { AppError, ExternalServiceError, RateLimitedError, errorFromResponse } from '@/lib/errors';
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 function isTransient(error: unknown): boolean {
-  if (error instanceof ExternalServiceError) return error.status >= 500 || error.status === 429;
+  if (error instanceof RateLimitedError) return true;
+  if (error instanceof ExternalServiceError) return error.status >= 500;
   return (
     error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')
   );
@@ -41,7 +34,7 @@ async function send<T>(method: HttpMethod, path: string, options: RequestOptions
     headers: { 'Content-Type': 'application/json', ...headers },
     signal: init.signal ?? AbortSignal.timeout(timeoutMs),
   });
-  if (!response.ok) throw errorFromResponse(response);
+  if (!response.ok) throw await errorFromResponse(response);
   return schema.parse(await response.json());
 }
 
@@ -61,8 +54,6 @@ async function request<T>(
     }
   }
 }
-
-type ReadOptions<T> = Omit<RequestOptions<T>, 'body'>;
 
 /**
  * Typed HTTP client for the backend API (via the same-origin proxy).
